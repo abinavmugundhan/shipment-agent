@@ -1,0 +1,188 @@
+--- PAGE 1 ---
+Product Requirements Document (PRD) &
+AI Rules: Intelligent Shipment
+Orchestration Agent
+1. Introduction
+This document outlines the requirements and AI rules for the Intelligent Shipment
+Orchestration Agent, an AI-powered system designed to dynamically select optimal
+shipment routes (air, sea, road) based on various constraints such as cost, service-level
+agreements (SLA), and external conditions. The agent aims to provide efficient, cost-
+effective, and timely shipment solutions for logistics operations.
+2. Problem Statement
+Logistics companies face significant challenges in optimizing shipment routes due to
+fluctuating costs, diverse service-level agreements, and unpredictable external factors like
+weather and port congestion. Manual route planning is often inefficient, leading to
+increased operational costs, delayed deliveries, and reduced customer satisfaction. There is
+a critical need for an intelligent system that can automate and optimize route selection,
+considering multiple dynamic variables.
+3. Goals
+• To build an AI agent that can dynamically select the most optimal shipment routes.
+• To minimize shipment costs while adhering to specified service-level agreements (SLAs).
+• To integrate real-time external data (e.g., weather, port congestion, pricing) into the
+route selection process.
+• To provide transparent and justifiable route recommendations with detailed
+breakdowns.
+4. Target Audience
+• Logistics Managers
+• Supply Chain Analysts
+• Freight Forwarders
+• Operations Teams
+
+--- PAGE 2 ---
+5. Key Features & Capabilities
+5.1. Core Functionality
+• Multi-modal Route Selection: Ability to evaluate and select routes across air, sea, and
+road transportation modes.
+• Constraint-Based Optimization: Dynamically optimize routes based on user-defined
+constraints such as:
+• Cost: Total transportation cost, including fuel, tariffs, and handling fees.
+• Service-Level Agreement (SLA): Delivery timeframes (e.g., within 5 days).
+• Weight/Volume: Shipment weight and volume considerations.
+• Dynamic External Condition Integration: Incorporate real-time data to inform route
+decisions:
+• Pricing APIs: Real-time freight costs from various carriers.
+• Weather Data: Impact of adverse weather on routes and transit times.
+• Port/Road Congestion Data: Delays due to congestion at ports, borders, or major
+road networks.
+• Multi-step Planning: Capability to break down complex routes into multiple segments
+and optimize each leg independently while considering the overall journey.
+• Trade-off Analysis: Provide insights into the trade-offs between cost and SLA, allowing
+users to make informed decisions.
+5.2. User Interface (Frontend - React Recommended)
+• Input Form: Intuitive interface for users to input shipment details (origin, destination,
+weight, dimensions, desired delivery timeframe, budget).
+• Route Visualization: Interactive map displaying proposed routes, including different
+legs and modes of transport.
+• Output Display: Clear presentation of the selected route, cost breakdown, estimated
+time of arrival (ETA), and a detailed justification for the chosen route.
+• Trade-off Visualizer: A graphical representation (e.g., a slider or chart) allowing users
+to explore different cost/SLA trade-offs.
+5.3. Backend API (FastAPI Recommended)
+• Shipment Request Endpoint: API endpoint to receive shipment parameters.
+
+--- PAGE 3 ---
+• External Data Integration: Modules to connect with and retrieve data from various
+external APIs (pricing, weather, congestion).
+• Optimization Engine: Core logic for route calculation, constraint satisfaction, and
+trade-off analysis.
+• Reasoning Engine: Module to generate human-readable justifications for selected
+routes.
+• Data Storage: (Optional, for historical analysis/logging) Database to store past
+shipment requests, selected routes, and performance metrics.
+6. Example Input & Expected Output
+6.1. Example Input
+"Ship 500kg from Dubai to Rotterdam within 5 days under $4000"
+6.2. Expected Structured Output
+JSON
+{
+"shipment_id": "XYZ123",
+"origin": "Dubai",
+"destination": "Rotterdam",
+"weight_kg": 500,
+"max_delivery_days": 5,
+"max_cost_usd": 4000,
+"selected_route": [
+{
+"leg_id": 1,
+"mode": "Air",
+"origin": "Dubai International Airport (DXB)",
+"destination": "Amsterdam Airport Schiphol (AMS)",
+"carrier": "Emirates SkyCargo",
+"cost_usd": 2500,
+"duration_days": 1,
+"distance_km": 5170,
+"details": "Direct flight, minimal handling time."
+},
+{
+"leg_id": 2,
+"mode": "Road",
+"origin": "Amsterdam Airport Schiphol (AMS)",
+"destination": "Rotterdam Port",
+"carrier": "DHL Freight",
+
+--- PAGE 4 ---
+"cost_usd": 300,
+"duration_days": 1,
+"distance_km": 70,
+"details": "Standard road transport, no expected delays."
+}
+],
+"total_cost_usd": 2800,
+"total_duration_days": 2,
+"eta": "2026-04-10",
+"reasoning": "Selected air freight for the primary leg to meet the 5-day SLA,
+}
+7. Technical Requirements
+• Backend: Python with FastAPI (recommended) or similar framework.
+• Frontend: React (recommended) or similar JavaScript framework.
+• Agentic Core: The agent must be capable of evaluating multiple route options and
+providing clear justifications for its decisions.
+• External API Integration: Robust connectors for various external data sources (e.g.,
+pricing, weather, traffic/congestion).
+• Scalability: The system should be designed to handle a growing number of shipment
+requests and data sources.
+• Observability: Logging and monitoring capabilities for tracking agent decisions and
+system performance.
+8. AI Rules & Decision-Making Logic
+The AI agent will employ a multi-layered decision-making process, prioritizing constraint
+satisfaction and optimization.
+8.1. Rule-Based Prioritization
+1. SLA Adherence (Highest Priority): Any route exceeding the maximum delivery days
+will be immediately deprioritized or discarded. If no route can meet the SLA, the agent
+will indicate this.
+2. Budget Compliance: Routes exceeding the maximum cost will be deprioritized. If
+multiple routes meet the SLA, the agent will prioritize the most cost-effective option
+within budget.
+3. Safety & Reliability: Routes with high risk factors (e.g., severe weather warnings,
+extreme congestion) will be penalized or avoided, even if they meet SLA and budget, if
+
+--- PAGE 5 ---
+alternative safer routes exist.
+8.2. Optimization Algorithm (Conceptual)
+The agent will likely utilize a combination of heuristic search algorithms (e.g., A* search,
+Dijkstra's algorithm variants) and potentially reinforcement learning for continuous
+improvement. The objective function will be a weighted sum of cost and time, with
+dynamic weights adjusted based on the user's implicit or explicit trade-off preferences.
+• State Representation: Each state in the search space will represent a partial route,
+including current location, accumulated cost, elapsed time, and remaining capacity.
+• Action Space: Actions will involve selecting a mode of transport (air, sea, road), a
+carrier, and a next destination (e.g., port, airport, distribution hub).
+• Reward Function: Rewards will be inversely proportional to cost and time, with
+significant penalties for violating SLA or budget constraints. Additional penalties for
+high-risk external conditions.
+8.3. External Data Integration Rules
+• Pricing Data: Query pricing APIs for real-time quotes for different modes and carriers.
+Prioritize APIs that offer dynamic pricing based on volume and route.
+• Weather Data: Integrate with weather APIs to get forecasts for origin, destination, and
+transit points. Apply penalties or rerouting logic if severe weather (e.g., hurricanes,
+blizzards) is predicted.
+• Congestion Data: Utilize port congestion indices, road traffic APIs, or news feeds to
+identify potential delays. Adjust ETA and potentially reroute if significant congestion is
+detected.
+8.4. Trade-off Analysis Rules
+• When multiple routes satisfy all hard constraints (SLA, budget), the agent will analyze
+the Pareto front of cost vs. time. It will identify routes that are non-dominated (i.e., no
+other route is better in both cost and time).
+• The agent will present these trade-offs to the user, potentially suggesting a default
+optimal route (e.g., the one closest to the user's implied preference or a balanced
+option) while allowing the user to explore alternatives.
+8.5. Justification Generation Rules
+• The reasoning engine will articulate the primary factors influencing the route selection,
+including:
+
+--- PAGE 6 ---
+• Why a specific mode of transport was chosen (e.g., "Air chosen for speed to meet
+SLA").
+• How constraints were met or why alternatives were rejected (e.g., "Sea freight
+exceeded 5-day limit").
+• Impact of external conditions (e.g., "Avoided Port X due to 3-day congestion
+warning").
+• Cost-benefit analysis (e.g., "Selected Carrier Y for 10% cost saving without
+impacting SLA").
+9. Future Considerations
+• Integration with customs and compliance APIs (e.g., HS code classification).
+• Carbon footprint optimization.
+• Autonomous negotiation with carriers.
+• Predictive maintenance for vehicles/vessels.
+Author: Manus AI
+Date: April 6, 2026

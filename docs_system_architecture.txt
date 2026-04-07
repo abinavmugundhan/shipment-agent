@@ -1,0 +1,146 @@
+--- PAGE 1 ---
+🏗
+The system follows a with a React frontend and a FastAPI backend, as
+exemplified in similar logistics projects 1 . The provides a form for shipment details
+(origin, destination, SLA, budget) and visualizes results (maps, charts). The validates
+requests and routes them to the orchestration service 2 . Core services include:
+• Coordinates the workflow. It receives requests and triggers downstream
+processes (data fetch, optimization, rule evaluation, reasoning).
+• Computes possible multi-leg routes (graph search). Uses algorithms like
+Dijkstra’s or A* to find cost- and time-efficient paths 3 4 . Supports multi-objective scoring (cost
+vs. time vs. risk).
+• Applies business constraints. It generates a set of feasible delivery options and
+filters/ranks them based on rules (e.g. SLA deadlines, budget limits, risk factors) 5 . Allows
+configurable decision strategies (e.g. “lowest cost”, “fastest delivery”, or strict SLA adherence) 6 .
+• Produces human-readable explanations. It annotates why a route was chosen
+or rejected (e.g. “Chose air freight to meet 5-day SLA; sea route exceeded time limit”) based on the
+rules and data.
+• Real-time data is fetched via APIs. For example, FreightPulse’s unified
+API provides up-to-date freight rates and port congestion metrics 7 8 . Portcast’s API offers daily
+congestion levels for 1,000+ global ports 9 . OpenWeatherMap supplies global weather conditions
+and forecasts 10 11 . These feeds are ingested asynchronously and normalized for the optimization
+process.
+• A database (e.g. PostgreSQL) may store shipment history, routes, and metrics
+for analytics. Redis or in-memory caches store frequent query results or API lookups to improve
+performance. This setup ensures stateless services and horizontal scaling.
+Overall, the architecture is and . Each component is containerized (Docker) and
+can be deployed on cloud infrastructure. CI/CD pipelines (GitHub Actions, etc.) automate testing and
+deployment, ensuring that new rules or services can be added incrementally.
+External inputs and intermediate data flow through several stages:
+• The frontend collects inputs (origin, destination, weight, SLA, budget). On submit, it
+calls the backend API (e.g. POST /orchestrate_shipment ).
+• FastAPI validates the request schema and forwards it to the
+Orchestration Engine. This engine initializes the planning context (shipment details, constraints).
+• The engine concurrently calls external APIs:
+• Pricing API: Queries freight rate APIs (e.g. Freightos, DAT via FreightPulse) for cost estimates by
+mode. 12
+1
+
+--- PAGE 2 ---
+• Port Congestion API: Retrieves current congestion levels/wait times (e.g. FreightPulse or Portcast) for
+relevant ports 9 8 .
+• Weather API: Fetches weather forecasts for origin, destination, and intermediate waypoints (e.g.
+OpenWeatherMap) 10 11 .
+Raw API data is parsed and normalized (units, formats) into features like per-leg cost, duration, and
+risk scores.
+• Using a transportation network graph, the Optimization Engine explores
+multi-leg routes. It uses shortest-path algorithms (Dijkstra/A*) to propose candidate routes 3 4 .
+Each route is scored on objectives (cost, time, risk). Because cost and time trade off, we seek Pareto-
+optimal solutions – not a single “best” route but a set of efficient trade-offs 13 .
+• The AI Rules Engine filters and ranks routes. Example rules:
+• Discard any route with total transit time > requested SLA.
+• Penalize or discard routes exceeding budget.
+• Increase cost/time if weather or congestion risk is high (e.g., avoid stormy sea routes)
+5 .
+• According to configuration, select the route with lowest cost, or best cost-to-time
+ratio, or strict SLA compliance 6 .
+This step produces a small set of viable routes, each with a score reflecting the weighted sum of cost,
+time, and risk.
+• The best route is returned with full details, plus alternatives for trade-off
+transparency. The output is structured (e.g. JSON) and includes:
+• List of legs (mode, origin→destination, carrier, cost, time).
+• Itemized costs (transport, handling, fuel, etc.).
+• Total transit time and projected delivery date.
+• Natural-language explanation (e.g. “Air freight was chosen to meet the 5-day SLA. The sea
+route option was rejected because it required 8 days.”).
+For example, a returned JSON might look like:
+{
+"selected_route": [
+{ "mode": "Air", "origin": "DXB", "dest": "AMS", "cost_usd": 2500,
+"duration_days": 1 },
+{ "mode": "Road", "origin": "AMS", "dest": "RTM", "cost_usd": 300,
+"duration_days": 1 }
+],
+"total_cost_usd": 2800,
+"total_duration_days": 2,
+"eta": "2026-04-10",
+"reasoning":
+2
+
+--- PAGE 3 ---
+"Air freight used to meet 5-day SLA; sea option required too much time."
+}
+Decision-making is driven by a combined with optimization. The system evaluates all
+feasible delivery scenarios and computes their profiles 5 . Key rules include:
+•
+• SLA Compliance: Discard routes where total_time > max_days .
+• Budget Cap: Discard or heavily penalize routes where total_cost > max_budget .
+•
+• Weather Risk: If severe weather is forecast on a route leg, increase that leg’s cost/time score (or mark
+it as high-risk) to discourage selection. For example, storm-affected sea routes get a risk penalty.
+• Congestion Risk: Ports with high congestion (e.g. many ships waiting) incur delays. The engine adds
+expected delay time or cost penalties for those legs.
+• We perform on cost vs. delivery time 13 . The
+agent identifies Pareto-optimal routes (no other route is both cheaper and faster). Then a weighted
+scoring function (e.g. score = w1*cost + w2*time + w3*risk ) ranks these options according
+to business priorities.
+• The final choice can follow configurable strategy rules 6 . For example, one
+rule might be “choose lowest cost among SLA-compliant routes,” or “prioritize fastest route within
+budget.” These rules are parameterized so that the system can switch focus (cost vs. speed) without
+code changes.
+• All viable routes (up to a defined limit) are presented so the user can see
+alternatives. For example, the agent might return both a cheaper-but-slower route and a faster-but-
+costlier route, each flagged with trade-off reasons. This aligns with a Pareto-frontier approach 13 .
+• The agent populates explanation templates like:
+• “Chose from Dubai to meet 5-day deadline.”
+• “Rejected via Port X due to 6-day delay risk and congestion.”
+• “Road leg added from airport to Rotterdam port.”
+This ensures transparency. As one example system describes: “Air freight selected to meet SLA; sea
+route exceeded 5-day limit.” 6
+3
+
+--- PAGE 4 ---
+📈
+• Routes combine air, sea, and road legs, exploiting each mode’s strengths
+(speed vs. cost) as freight forwarders do 14 .
+• Live pricing, weather, and congestion feeds are integrated (e.g. FreightPulse,
+Portcast, OpenWeatherMap) 7 9 .
+• Solutions form a frontier of cost-vs-time trade-offs 13 . The agent picks routes
+meeting hard constraints and then uses weighted scoring.
+• A reasoning engine provides clear justification for decisions, meeting the
+requirement for transparency.
+• A FastAPI backend coordinates asynchronous data fetches and computations 2 , while
+a React frontend handles user input and displays results (maps, dashboards).
+This architecture and rule framework ensures the AI agent can plan routes step-by-step, weigh cost vs. SLA
+dynamically, incorporate external signals, and output a fully explained recommendation.
+We built this design from AI-routing literature and logistics API docs 1 3 7 5 13 .
+1 2 10 My Journey to Crafting a Smart Logistics System (and How You Can Too!) | by Ambarish
+Chakraborty | Mar, 2026 | Medium
+https://medium.com/@ambarish.chk/my-journey-to-crafting-a-smart-logistics-system-and-how-you-can-too-adb072057f50
+3 4 Pathfinding Algorithms- Top 5 Most Powerful
+https://graphable.ai/blog/pathfinding-algorithms/
+5 6 Logistics Rule Engine for Carrier Optimization and Routing
+https://www.decisionrules.io/en/articles/architecting-a-logistics-rule-engine-for-carrier-optimization-and-routing/
+7 8 12 FreightPulse - Real-Time Logistics Data API | Shipping Intelligence Platform
+https://freightpulsehq.com/
+9 Portcast Port Congestion Data Now Available via API for Reliable, Real-Time Insights - Portcast Blog
+https://www.portcast.io/blog/portcast-port-congestion-data-now-available-via-api-for-reliable-real-time-insights
+11 Weather API
+https://openweathermap.org/api
+13 Multi-objective optimization for dynamic logistics scheduling based on hierarchical deep reinforcement
+learning | Scientific Reports
+https://www.nature.com/articles/s41598-025-18309-y?error=cookies_not_supported&code=f9000e67-c12f-4859-b2ee-
+ce610df45a5b
+14 Sea, Air, Road, Rail: The Multi-Modal Magic of Freight Forwarders | Freyt World
+https://www.freytworld.com/news/sea-air-road-rail-the-multi-modal-magic-of-freight-forwarders/
+4
